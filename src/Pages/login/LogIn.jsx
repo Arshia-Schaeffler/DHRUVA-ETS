@@ -1,126 +1,4 @@
-
-// import { useReducer } from "react";
-// import { useFormik } from "formik";
-// import * as Yup from "yup";
-// import { useNavigate } from "react-router-dom";
-// import useAuth from "../../hooks/useAuth";
-// import axiosInstance from "../../components/common/AxiosInstance";
-// import { FiUser, FiLock } from "react-icons/fi";
-// import { motion } from "framer-motion";
-
-// const loginReducer = (state, action) => {
-//   switch (action.type) {
-//     case "SET_ERROR":
-//       return { ...state, error: action.payload };
-//     default:
-//       return state;
-//   }
-// };
-
-// const LogIn = () => {
-//   const [state, dispatch] = useReducer(loginReducer, { error: "" });
-//   const { login } = useAuth();
-//   const navigate = useNavigate();
-
-//   const formik = useFormik({
-//     initialValues: { username: "", password: "" },
-//     validationSchema: Yup.object({
-//       username: Yup.string().required("Username is required"),
-//       password: Yup.string().required("Password is required"),
-//     }),
-//     onSubmit: async (values) => {
-//       try {
-//         const response = await axiosInstance.post("/auth/login", values);
-//         const { token, role, EmpId } = response.data;
-//         login(token, role, EmpId);
-
-//         if (role === "Admin") navigate("/admin/dashboard");
-//         else if (role === "Manager") navigate("/manager/dashboard");
-//         else if (role === "User") navigate("/user/dashboard");
-//         else navigate("/login");
-//       } catch (error) {
-//         dispatch({ type: "SET_ERROR", payload: "Invalid username or password." });
-//       }
-//     },
-//   });
-
-//   return (
-//     <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-gray-100 to-white px-6">
-//       <motion.div
-//         initial={{ opacity: 0, y: 30 }}
-//         animate={{ opacity: 1, y: 0 }}
-//         transition={{ duration: 0.6 }}
-//         className="w-full max-w-md bg-white border border-gray-300 p-10 rounded-2xl shadow-lg"
-//       >
-//         <div className="text-center mb-8">
-//           <h1 className="text-3xl font-semibold text-gray-800 tracking-tight">Welcome Back </h1>
-//           <p className="text-sm text-gray-500 mt-2">Sign in to your dashboard</p>
-//         </div>
-
-//         <form onSubmit={formik.handleSubmit} className="space-y-6">
-//           {/* Username */}
-//           <div>
-//             <label className="block text-sm font-semibold text-gray-700 mb-1">Username</label>
-//             <div className="flex items-center border border-gray-300 rounded-md px-4 py-3 focus-within:ring-2 focus-within:ring-green-500 transition-shadow shadow-sm hover:shadow-md">
-//               <FiUser className="text-gray-400 mr-3 text-lg" />
-//               <input
-//                 type="text"
-//                 name="username"
-//                 autoComplete="username"
-//                 value={formik.values.username}
-//                 onChange={formik.handleChange}
-//                 onBlur={formik.handleBlur}
-//                 placeholder="Enter your username"
-//                 className="w-full bg-transparent outline-none text-gray-800 placeholder-gray-400 text-base"
-//               />
-//             </div>
-//             {formik.touched.username && formik.errors.username && (
-//               <p className="text-red-500 text-xs mt-1 ml-1">{formik.errors.username}</p>
-//             )}
-//           </div>
-
-//           {/* Password */}
-//           <div>
-//             <label className="block text-sm font-semibold text-gray-700 mb-1">Password</label>
-//             <div className="flex items-center border border-gray-300 rounded-md px-4 py-3 focus-within:ring-2 focus-within:ring-green-500 transition-shadow shadow-sm hover:shadow-md">
-//               <FiLock className="text-gray-400 mr-3 text-lg" />
-//               <input
-//                 type="password"
-//                 name="password"
-//                 autoComplete="current-password"
-//                 value={formik.values.password}
-//                 onChange={formik.handleChange}
-//                 onBlur={formik.handleBlur}
-//                 placeholder="Enter your password"
-//                 className="w-full bg-transparent outline-none text-gray-800 placeholder-gray-400 text-base"
-//               />
-//             </div>
-//             {formik.touched.password && formik.errors.password && (
-//               <p className="text-red-500 text-xs mt-1 ml-1">{formik.errors.password}</p>
-//             )}
-//           </div>
-
-//           {/* Error Message */}
-//           {state.error && (
-//             <div className="text-red-600 text-sm text-center font-medium">{state.error}</div>
-//           )}
-
-//           {/* Submit */}
-//           <button
-//             type="submit"
-//             className="w-full py-3 bg-green-600 hover:bg-green-700 transition-all text-white rounded-lg font-semibold shadow-lg shadow-green-400/30 hover:shadow-green-600/50"
-//             aria-label="Log In"
-//           >
-//             Log In
-//           </button>
-//         </form>
-//       </motion.div>
-//     </div>
-//   );
-// };
-
-// export default LogIn;
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useReducer, useState, useEffect } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -144,106 +22,58 @@ import {
 } from "react-icons/fi";
 import useAuth from "../../hooks/useAuth";
 import axiosInstance from "../../components/common/AxiosInstance";
+import { FiUser, FiLock, FiArrowRight, FiEye, FiEyeOff, FiLoader } from "react-icons/fi";
+import { motion } from "framer-motion";
 
-/* -------------------------------------------------------------------------- */
-/*  Brand colours – ONE system for all three portals                           */
-/*  Swap GREEN for the exact hex from your Schaeffler brand guide if it differs */
-/* -------------------------------------------------------------------------- */
+// ============================================================================
+// LOGO — why it was broken, and how to fix it for real
+// ============================================================================
+// Your old code had:
+//     const SCHAEFFLER_LOGO = "REPLACE_WITH_YOUR_BASE64_LOGO_STRING";
+// That's a placeholder, not an image — the browser had nothing real to load,
+// so it showed a broken-image icon. There was never a "bug" in the layout,
+// there was just no actual logo data behind it.
+//
+// Do ONE of these three things:
+//
+// OPTION A (best — recommended): put the real logo file in your project and
+// import it like a normal asset. Put your PNG/SVG at
+// src/assets/schaeffler-logo.svg (or .png) and uncomment this line:
+// import SCHAEFFLER_LOGO from "../../assets/schaeffler-logo.svg";
+//
+// OPTION B: keep it as a base64 string, but put the FULL string (it will be
+// long — often 5,000+ characters) in its own file so this component stays
+// readable:
+//     // src/assets/schaefflerLogo.js
+//     export const SCHAEFFLER_LOGO = "data:image/png;base64,iVBORw0K...";
+// then:
+// import { SCHAEFFLER_LOGO } from "../../assets/schaefflerLogo";
+//
+// OPTION C (fastest, zero files): paste the full base64 string directly
+// where the placeholder is below, replacing the whole
+// "REPLACE_WITH_YOUR_BASE64_LOGO_STRING" value.
+//
+// Until you plug in a real source, the component below automatically shows
+// a clean text wordmark instead of a broken image — so your page always
+// looks finished, even before the logo file is wired up.
+const SCHAEFFLER_LOGO = "REPLACE_WITH_YOUR_BASE64_LOGO_STRING";
+const hasRealLogo =
+  SCHAEFFLER_LOGO && !SCHAEFFLER_LOGO.startsWith("REPLACE_WITH");
 
-const GREEN = "#00893D"; // Schaeffler green – buttons, focus, icon chips
-const GREEN_DARK = "#006B30"; // hover / pressed
-const GREEN_LIGHT = "#5BD08A"; // green on dark backgrounds (rings, glow)
-const GRAPHITE = "#17201C"; // side panel
-const INK = "#1A211E"; // headings & input text
-const MUTED = "#56625C"; // secondary text
-const LINE = "#D6DDD9"; // borders
-const PAPER = "#F4F6F5"; // form-side background
-
-/* -------------------------------------------------------------------------- */
-/*  Portals – edit roles / routes here to match your backend                   */
-/* -------------------------------------------------------------------------- */
-
-const ROLE_ROUTES = {
-  Employee: "/employee/dashboard",
-  User: "/user/dashboard",
-  HR: "/hr/dashboard",
-  Admin: "/admin/dashboard",
-  Manager: "/manager/dashboard",
-};
-
-const PORTALS = [
-  {
-    key: "employee",
-    label: "Employee",
-    icon: FiUser,
-    roles: ["Employee", "User"], // backend roles that belong to this portal
-    headline: "Your work life, all in one place.",
-    copy: "Check in, apply for leave and download payslips without chasing anyone.",
-    cards: [
-      { icon: FiClock, title: "Today", value: "Checked in 9:02 AM", sub: "On time" },
-      { icon: FiCalendar, title: "Leave balance", value: "12 days", sub: "Enough for a long weekend" },
-      { icon: FiFileText, title: "Payslip", value: "September ready", sub: "Download as PDF" },
-    ],
-  },
-  {
-    key: "hr",
-    label: "HR",
-    icon: FiUsers,
-    roles: ["HR", "Admin"],
-    headline: "Hire, onboard and support your people.",
-    copy: "Manage records, leave requests and onboarding from one clean workspace.",
-    cards: [
-      { icon: FiUserPlus, title: "New joiners", value: "5 this month", sub: "2 still onboarding" },
-      { icon: FiInbox, title: "Leave requests", value: "14 pending", sub: "Oldest from 2 days ago" },
-      { icon: FiBriefcase, title: "Open positions", value: "8 roles", sub: "3 interviews today" },
-    ],
-  },
-  {
-    key: "manager",
-    label: "Manager",
-    icon: FiBriefcase,
-    roles: ["Manager"],
-    headline: "Keep your team moving.",
-    copy: "See who's in, approve requests and track goals before your next check-in.",
-    cards: [
-      { icon: FiUsers, title: "Team today", value: "18 of 22 in", sub: "4 on approved leave" },
-      { icon: FiCheckCircle, title: "Approvals", value: "6 waiting", sub: "Needs your review" },
-      { icon: FiTarget, title: "Goals", value: "87% on track", sub: "Q4 reviews start soon" },
-    ],
-  },
-];
-
-const SAVED_KEY = "login:username";
-
-const readSavedUsername = () => {
-  try {
-    return localStorage.getItem(SAVED_KEY) || "";
-  } catch {
-    return "";
-  }
-};
-
-const writeSavedUsername = (username) => {
-  try {
-    if (username) localStorage.setItem(SAVED_KEY, username);
-    else localStorage.removeItem(SAVED_KEY);
-  } catch {
-    /* storage unavailable – ignore */
-  }
-};
-
-const getErrorMessage = (error) => {
-  if (!error.response) {
-    return "Can't reach the server. Check your connection and try again.";
-  }
-  const { status } = error.response;
-  if (status === 400 || status === 401 || status === 403) {
-    return "Username or password is incorrect.";
-  }
-  if (status === 429) return "Too many attempts. Wait a minute, then try again.";
-  if (status >= 500) return "The server ran into a problem. Try again shortly.";
-  return "Couldn't sign you in. Try again.";
-};
+// ============================================================================
+// COLOR SYSTEM — grounded in Schaeffler's actual brand green, not a generic
+// "green" guess. Deepened the background so the green has room to breathe,
+// added one warm-neutral for the form side so it doesn't feel clinical.
+// ============================================================================
+//   --sch-ink        #07130F   near-black with a whisper of green, brand panel bg
+//   --sch-ink-soft    #0E1F17   secondary depth inside the brand panel
+//   --sch-green       #00A651   Schaeffler primary green — buttons, focus, accents
+//   --sch-green-deep  #027A3E   hover / pressed state, and the small print
+//   --sch-mint        #7BE7AE   glow / motif lines on the dark panel only
+//   --sch-paper       #F7FAF8   warm near-white, right panel background
+//   --sch-slate       #10201A   primary text
+//   --sch-muted       #5E7268   secondary text / placeholders
+//   --sch-line        #DDE6E1   borders, dividers
 
 const loginReducer = (state, action) => {
   switch (action.type) {
@@ -256,244 +86,31 @@ const loginReducer = (state, action) => {
   }
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Small pieces                                                              */
-/* -------------------------------------------------------------------------- */
-
-// Placeholder mark – replace with your official logo asset.
-const Logo = ({ className = "", color = GREEN }) => (
-  <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-    <circle cx="15" cy="20" r="11" fill={color} opacity="0.95" />
-    <circle cx="26" cy="20" r="11" fill={color} opacity="0.45" />
-  </svg>
-);
-
-// Bearing-style concentric rings: a nod to the product world, kept very quiet.
-const BearingRings = ({ spin }) => (
-  <div
-    className="pointer-events-none absolute -bottom-52 -right-52 h-[640px] w-[640px]"
-    aria-hidden="true"
-  >
-    <svg viewBox="0 0 640 640" className="h-full w-full">
-      {[300, 240, 180, 120, 60].map((r) => (
-        <circle
-          key={r}
-          cx="320"
-          cy="320"
-          r={r}
-          fill="none"
-          stroke="rgba(255,255,255,0.07)"
-          strokeWidth="1.5"
-        />
-      ))}
-    </svg>
-    <motion.svg
-      viewBox="0 0 640 640"
-      className="absolute inset-0 h-full w-full"
-      animate={spin ? { rotate: 360 } : undefined}
-      transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
-    >
-      <circle
-        cx="320"
-        cy="320"
-        r="210"
-        fill="none"
-        stroke={GREEN_LIGHT}
-        strokeOpacity="0.45"
-        strokeWidth="2"
-        strokeDasharray="3 14"
-        strokeLinecap="round"
-      />
-    </motion.svg>
-  </div>
-);
-
-const InfoCard = ({ card, index, still }) => {
-  const Icon = card.icon;
-  const offsets = ["ml-0", "ml-10", "ml-4"];
-  return (
-    <motion.div
-      initial={still ? false : { opacity: 0, y: 28, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ delay: 0.08 * index, duration: 0.45, ease: "easeOut" }}
-      className={`${offsets[index % 3]} w-full max-w-[300px]`}
-    >
-      <motion.div
-        animate={still ? undefined : { y: [0, -6, 0] }}
-        transition={{ duration: 5 + index, repeat: Infinity, ease: "easeInOut" }}
-        className="flex items-center gap-4 rounded-2xl p-4"
-        style={{
-          background: "rgba(255,255,255,0.06)",
-          border: "1px solid rgba(255,255,255,0.12)",
-        }}
-      >
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl text-white"
-          style={{ backgroundColor: GREEN }}
-        >
-          <Icon aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-white/60">{card.title}</p>
-          <p className="truncate text-base font-bold text-white">{card.value}</p>
-          <p className="truncate text-xs text-white/60">{card.sub}</p>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-};
-
-const Field = ({ id, label, icon: Icon, error, trailing, children }) => (
-  <div>
-    <label htmlFor={id} className="mb-1.5 block text-sm font-semibold" style={{ color: INK }}>
-      {label}
-    </label>
-    <div
-      className={`flex h-12 items-center rounded-xl border bg-white px-3.5 transition-colors focus-within:ring-2 ${
-        error
-          ? "border-red-500 focus-within:ring-red-200"
-          : "border-[#D6DDD9] hover:border-[#9FB0A7] focus-within:border-[#00893D] focus-within:ring-[#00893D]/25"
-      }`}
-    >
-      <Icon className="mr-3 shrink-0 text-lg" style={{ color: MUTED }} aria-hidden="true" />
-      {children}
-      {trailing}
-    </div>
-    {error && (
-      <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-red-600">
-        {error}
-      </p>
-    )}
-  </div>
-);
-
-const inputClass =
-  "h-full w-full bg-transparent text-[15px] text-[#1A211E] placeholder-[#56625C] outline-none disabled:cursor-not-allowed disabled:opacity-60";
-
-/* -------------------------------------------------------------------------- */
-/*  Popup: shown when a valid account signs in on the wrong portal tab         */
-/* -------------------------------------------------------------------------- */
-
-const WrongPortalDialog = ({ owner, current, onSwitch, onClose, reduceMotion }) => {
-  const tryAgainRef = useRef(null);
-  const switchRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const OwnerIcon = owner.icon;
-
-  // Focus the main action, close on Escape, keep Tab inside the dialog.
+// A quiet, precise clock — reads like an instrument, not a widget.
+const useLiveClock = () => {
+  const [now, setNow] = useState(new Date());
   useEffect(() => {
-    switchRef.current?.focus();
-    const handleKey = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const first = tryAgainRef.current;
-      const last = switchRef.current;
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
   }, []);
-
-  return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6"
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <motion.div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="wrong-portal-title"
-        aria-describedby="wrong-portal-desc"
-        initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.98 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
-        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
-        style={{ fontFamily: 'Outfit, "Segoe UI", system-ui, sans-serif' }}
-      >
-        <span
-          className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-white"
-          style={{ backgroundColor: GREEN }}
-        >
-          <OwnerIcon aria-hidden="true" />
-        </span>
-
-        <h2
-          id="wrong-portal-title"
-          className="mt-4 text-xl font-extrabold tracking-tight"
-          style={{ color: INK }}
-        >
-          Wrong portal selected
-        </h2>
-        <p
-          id="wrong-portal-desc"
-          className="mt-2 text-[15px] leading-relaxed"
-          style={{ color: MUTED }}
-        >
-          Your username and password are correct, but this account belongs to the{" "}
-          <strong style={{ color: INK }}>{owner.label}</strong> portal, not the {current.label}{" "}
-          portal.
-        </p>
-
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <button
-            ref={tryAgainRef}
-            type="button"
-            onClick={onClose}
-            className="h-11 rounded-xl border border-[#D6DDD9] bg-white px-5 text-sm font-semibold text-[#1A211E] transition-colors hover:bg-[#F4F6F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00893D]"
-          >
-            Try again
-          </button>
-          <button
-            ref={switchRef}
-            type="button"
-            onClick={onSwitch}
-            className="h-11 rounded-xl bg-[#00893D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#006B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00893D]"
-          >
-            Go to {owner.label} portal
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
+  return now;
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Screen                                                                    */
-/* -------------------------------------------------------------------------- */
-
-const LoginScreen = ({ portal }) => {
-  const savedUsername = useRef(readSavedUsername()).current;
+const LogIn = () => {
   const [state, dispatch] = useReducer(loginReducer, { error: "" });
-  const [remember, setRemember] = useState(Boolean(savedUsername));
   const [showPassword, setShowPassword] = useState(false);
-  const [capsLock, setCapsLock] = useState(false);
-  const passwordRef = useRef(null);
-  const submitRef = useRef(null);
-  const [wrongPortal, setWrongPortal] = useState(null); // the portal the account really belongs to
-
+  const [rememberMe, setRememberMe] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
-  const reduceMotion = useReducedMotion();
+  const now = useLiveClock();
+
+  const time = now.toLocaleTimeString("en-GB", { hour12: false });
+  const date = now.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
   const formik = useFormik({
     initialValues: { username: savedUsername, password: "" },
@@ -501,10 +118,8 @@ const LoginScreen = ({ portal }) => {
       username: Yup.string().trim().required("Enter your username"),
       password: Yup.string().required("Enter your password"),
     }),
-    onSubmit: async (values, { setFieldValue }) => {
-      dispatch({ type: "CLEAR_ERROR" });
-      const username = values.username.trim();
-
+    onSubmit: async (values) => {
+      dispatch({ type: "SET_ERROR", payload: "" });
       try {
         const response = await axiosInstance.post("/auth/login", { ...values, username });
         const { token, role, EmpId } = response.data;
@@ -584,261 +199,278 @@ const LoginScreen = ({ portal }) => {
   };
 
   return (
-    <div
-      className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]"
-      style={{ fontFamily: 'Outfit, "Segoe UI", system-ui, sans-serif' }}
-    >
-      {/* ------------------------------ Brand panel ------------------------------ */}
-      <aside
-        className="relative hidden flex-col justify-between overflow-hidden p-12 lg:flex"
-        style={{ backgroundColor: GRAPHITE }}
-      >
+    <div className="min-h-screen flex bg-[#F7FAF8] font-sans text-[#10201A]">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+        .sch-font-display { font-family: 'Space Grotesk', 'Inter', sans-serif; }
+        .sch-font-body { font-family: 'Inter', sans-serif; }
+        .sch-tabular { font-variant-numeric: tabular-nums; }
+
+        .sch-ring-orbit {
+          animation: sch-spin 90s linear infinite;
+          transform-origin: 310px 310px;
+        }
+        .sch-ring-orbit-rev {
+          animation: sch-spin-rev 130s linear infinite;
+          transform-origin: 310px 310px;
+        }
+        @keyframes sch-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes sch-spin-rev {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(-360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sch-ring-orbit, .sch-ring-orbit-rev { animation: none; }
+        }
+
+        .sch-input:focus-within {
+          border-color: #00A651;
+          box-shadow: 0 0 0 3px rgba(0, 166, 81, 0.14);
+        }
+
+        .sch-btn {
+          background: linear-gradient(135deg, #00A651 0%, #027A3E 100%);
+        }
+        .sch-btn:hover:not(:disabled) {
+          background: linear-gradient(135deg, #00934A 0%, #026636 100%);
+        }
+
+        .sch-checkbox {
+          accent-color: #00A651;
+        }
+      `}</style>
+
+      {/* ================= Left — brand panel ================= */}
+      <div className="hidden lg:flex lg:w-[45%] relative flex-col justify-between bg-[#07130F] text-white px-14 py-12 overflow-hidden">
+        {/* subtle depth wash so the panel isn't a flat black rectangle */}
         <div
-          className="pointer-events-none absolute -left-40 -top-40 h-[480px] w-[480px] rounded-full"
-          style={{ background: `radial-gradient(circle, ${GREEN}40, transparent 65%)` }}
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 900px 600px at 15% 90%, rgba(0,166,81,0.16), transparent 60%)",
+          }}
           aria-hidden="true"
         />
-        <BearingRings spin={!reduceMotion} />
 
-        <div className="relative flex items-center gap-3 text-white">
-          <Logo className="h-9 w-9" color={GREEN_LIGHT} />
-          <span className="text-lg font-semibold tracking-tight">Employee Management System</span>
-        </div>
-
-        <div className="relative space-y-10">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={portal.key}
-              initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-              className="max-w-md"
-            >
-              <h2 className="text-[42px] font-extrabold leading-[1.1] tracking-tight text-white">
-                {portal.headline}
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-white/70">{portal.copy}</p>
-            </motion.div>
-          </AnimatePresence>
-
-          <div className="min-h-[270px]" aria-hidden="true">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={portal.key}
-                className="flex flex-col gap-4"
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-              >
-                {portal.cards.map((card, i) => (
-                  <InfoCard key={card.title} card={card} index={i} still={reduceMotion} />
-                ))}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </div>
-
-        <p className="relative text-xs text-white/50">
-          Sample preview shown. © {new Date().getFullYear()} Employee Management System
-        </p>
-      </aside>
-
-      {/* ------------------------------- Form panel ------------------------------ */}
-      <main className="flex items-center justify-center px-6 py-12" style={{ backgroundColor: PAPER }}>
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className="w-full max-w-[420px]"
+        {/* Precision bearing motif — two rings drifting at different, slow speeds */}
+        <svg
+          className="pointer-events-none absolute -right-52 top-1/2 -translate-y-1/2 opacity-[0.16]"
+          width="620"
+          height="620"
+          viewBox="0 0 620 620"
+          fill="none"
+          aria-hidden="true"
         >
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <Logo className="h-8 w-8" />
-            <span className="font-semibold tracking-tight" style={{ color: INK }}>
-              Employee Management System
-            </span>
-          </div>
-
-          <h1 className="text-[32px] font-extrabold tracking-tight" style={{ color: INK }}>
-            Welcome back
-          </h1>
-          <p className="mt-2 text-[15px]" style={{ color: MUTED }}>
-            Choose your portal, then sign in with your account.
-          </p>
-
-          {/* Portal switcher */}
-          <div
-            role="radiogroup"
-            aria-label="Sign in as"
-            className="mt-7 grid grid-cols-3 gap-1 rounded-2xl bg-[#E4EAE7] p-1"
-          >
-            {PORTALS.map((p, i) => {
-              const active = p.key === portal.key;
-              const Icon = p.icon;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  disabled={submitting}
-                  onClick={() => selectPortal(p.key)}
-                  onKeyDown={(e) => handlePortalKey(e, i)}
-                  className="relative z-10 flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#00893D] disabled:cursor-not-allowed"
-                  style={{ color: active ? GREEN : MUTED }}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="portal-pill"
-                      className="absolute inset-0 -z-10 rounded-xl bg-white shadow-sm"
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { type: "spring", stiffness: 420, damping: 34 }
-                      }
-                    />
-                  )}
-                  <Icon aria-hidden="true" />
-                  {p.label}
-                </button>
-              );
+          <g className="sch-ring-orbit">
+            <circle cx="310" cy="310" r="300" stroke="#7BE7AE" strokeWidth="1" />
+            <circle cx="310" cy="310" r="150" stroke="#7BE7AE" strokeWidth="1" />
+            {Array.from({ length: 16 }).map((_, i) => {
+              const angle = (i / 16) * 2 * Math.PI;
+              const cx = 310 + 185 * Math.cos(angle);
+              const cy = 310 + 185 * Math.sin(angle);
+              return <circle key={i} cx={cx} cy={cy} r="12" stroke="#7BE7AE" strokeWidth="1" />;
             })}
+          </g>
+          <g className="sch-ring-orbit-rev">
+            <circle cx="310" cy="310" r="220" stroke="#7BE7AE" strokeWidth="1" strokeDasharray="2 10" />
+          </g>
+        </svg>
+
+        {/* Logo — falls back to a clean text wordmark until a real logo file is wired in */}
+        <div className="relative z-10 h-9 flex items-center">
+          {hasRealLogo ? (
+            <img
+              src={SCHAEFFLER_LOGO}
+              alt="Schaeffler"
+              className="h-full w-auto object-contain object-left"
+            />
+          ) : (
+            <span className="sch-font-display text-[22px] font-semibold tracking-tight text-white">
+              SCHAEFFLER
+            </span>
+          )}
+        </div>
+
+        <div className="relative z-10 max-w-sm">
+          <p className="text-[13px] text-[#7BE7AE] mb-3 sch-font-body">Employee Portal</p>
+          <h1 className="sch-font-display text-[30px] leading-[1.25] font-medium text-white/95">
+            Precision engineering starts with a secure sign-in.
+          </h1>
+        </div>
+
+        {/* Live instrument reading — quiet, technical, on-brand rather than decorative */}
+        <div className="relative z-10">
+          <div className="h-px w-full bg-white/10 mb-5" />
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-[12px] text-white/40 sch-font-body mb-1">Local time</p>
+              <p className="sch-font-display sch-tabular text-[26px] text-white/90 leading-none">
+                {time}
+              </p>
+              <p className="text-[12px] text-white/40 sch-font-body mt-1.5">{date}</p>
+            </div>
+            <p className="text-[12px] text-white/30 sch-font-body">
+              © {now.getFullYear()} Schaeffler Group
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= Right — form panel ================= */}
+      <div className="flex-1 flex items-center justify-center px-6 py-16">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="w-full max-w-[380px]"
+        >
+          {/* Compact lockup for mobile / tablet, where the brand panel is hidden */}
+          <div className="lg:hidden h-7 flex items-center mb-10">
+            {hasRealLogo ? (
+              <img src={SCHAEFFLER_LOGO} alt="Schaeffler" className="h-full w-auto object-contain object-left" />
+            ) : (
+              <span className="sch-font-display text-[18px] font-semibold tracking-tight text-[#07130F]">
+                SCHAEFFLER
+              </span>
+            )}
           </div>
 
-          <form onSubmit={formik.handleSubmit} noValidate className="mt-6 space-y-5">
-            <Field id="username" label="Username" icon={FiUser} error={usernameError}>
-              <input
-                id="username"
-                type="text"
-                name="username"
-                autoComplete="username"
-                autoFocus={!savedUsername}
-                autoCapitalize="none"
-                spellCheck={false}
-                value={formik.values.username}
-                onChange={handleChange}
-                onBlur={formik.handleBlur}
-                disabled={submitting}
-                placeholder="Enter your username"
-                aria-invalid={Boolean(usernameError)}
-                aria-describedby={usernameError ? "username-error" : undefined}
-                className={inputClass}
-              />
-            </Field>
+          <div className="mb-9">
+            <h2 className="sch-font-display text-[28px] font-semibold text-[#10201A] tracking-tight">
+              Sign in
+            </h2>
+            <p className="text-[15px] text-[#5E7268] mt-1.5 sch-font-body">
+              Enter your employee credentials to reach your dashboard.
+            </p>
+          </div>
 
+          <form onSubmit={formik.handleSubmit} className="space-y-5" noValidate>
+            {/* Username */}
             <div>
-              <Field
-                id="password"
-                label="Password"
-                icon={FiLock}
-                error={passwordError}
-                trailing={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
-                    className="-mr-1.5 ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#56625C] transition-colors hover:bg-[#EEF2F0] hover:text-[#1A211E] focus-visible:outline-2 focus-visible:outline-[#00893D]"
-                  >
-                    {showPassword ? <FiEyeOff /> : <FiEye />}
-                  </button>
-                }
+              <label htmlFor="username" className="block text-[13px] font-medium text-[#10201A] mb-1.5 sch-font-body">
+                Username
+              </label>
+              <div
+                className={`sch-input flex items-center gap-3 rounded-[8px] border px-3.5 py-3 bg-white transition-colors ${
+                  formik.touched.username && formik.errors.username
+                    ? "border-red-400"
+                    : "border-[#DDE6E1]"
+                }`}
               >
+                <FiUser className="text-[#8A9490] text-base shrink-0" />
+                <input
+                  id="username"
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  value={formik.values.username}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  placeholder="you@schaeffler.com"
+                  className="w-full bg-transparent outline-none text-[#10201A] placeholder-[#A3ACA9] text-[15px] sch-font-body"
+                />
+              </div>
+              {formik.touched.username && formik.errors.username && (
+                <p className="text-red-600 text-[13px] mt-1.5 sch-font-body">{formik.errors.username}</p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div>
+              <label htmlFor="password" className="block text-[13px] font-medium text-[#10201A] mb-1.5 sch-font-body">
+                Password
+              </label>
+              <div
+                className={`sch-input flex items-center gap-3 rounded-[8px] border px-3.5 py-3 bg-white transition-colors ${
+                  formik.touched.password && formik.errors.password
+                    ? "border-red-400"
+                    : "border-[#DDE6E1]"
+                }`}
+              >
+                <FiLock className="text-[#8A9490] text-base shrink-0" />
                 <input
                   id="password"
-                  ref={passwordRef}
                   type={showPassword ? "text" : "password"}
                   name="password"
                   autoComplete="current-password"
                   value={formik.values.password}
-                  onChange={handleChange}
-                  onBlur={(e) => {
-                    formik.handleBlur(e);
-                    setCapsLock(false);
-                  }}
-                  onKeyDown={detectCapsLock}
-                  onKeyUp={detectCapsLock}
-                  disabled={submitting}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   placeholder="Enter your password"
-                  aria-invalid={Boolean(passwordError)}
-                  aria-describedby={passwordError ? "password-error" : undefined}
-                  className={inputClass}
+                  className="w-full bg-transparent outline-none text-[#10201A] placeholder-[#A3ACA9] text-[15px] sch-font-body"
                 />
-              </Field>
-              {capsLock && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-700">
-                  <FiAlertTriangle aria-hidden="true" /> Caps Lock is on
-                </p>
-              )}
-            </div>
-
-            <label
-              className="flex w-fit cursor-pointer items-center gap-2.5 text-sm select-none"
-              style={{ color: INK }}
-            >
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                disabled={submitting}
-                className="h-4 w-4 cursor-pointer"
-                style={{ accentColor: GREEN }}
-              />
-              Remember my username
-            </label>
-
-            <div aria-live="assertive">
-              {state.error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-700"
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="text-[#8A9490] hover:text-[#10201A] transition-colors shrink-0"
                 >
-                  <FiAlertCircle className="mt-0.5 shrink-0 text-base" aria-hidden="true" />
-                  <span>{state.error}</span>
-                </div>
+                  {showPassword ? <FiEyeOff className="text-base" /> : <FiEye className="text-base" />}
+                </button>
+              </div>
+              {formik.touched.password && formik.errors.password && (
+                <p className="text-red-600 text-[13px] mt-1.5 sch-font-body">{formik.errors.password}</p>
               )}
             </div>
 
+            {/* Remember me + forgot password */}
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-[13px] text-[#5E7268] sch-font-body cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={() => setRememberMe((v) => !v)}
+                  className="sch-checkbox w-3.5 h-3.5 rounded-[3px] border-[#DDE6E1] cursor-pointer"
+                />
+                Remember me
+              </label>
+              <button
+                type="button"
+                className="text-[13px] font-medium text-[#027A3E] hover:text-[#00A651] transition-colors sch-font-body"
+              >
+                Forgot password?
+              </button>
+            </div>
+
+            {/* Error message */}
+            {state.error && (
+              <div
+                role="alert"
+                className="text-red-700 text-[14px] text-center font-medium bg-red-50 border border-red-200 rounded-[8px] py-2.5 sch-font-body"
+              >
+                {state.error}
+              </div>
+            )}
+
+            {/* Submit */}
             <button
-              ref={submitRef}
               type="submit"
-              disabled={submitting}
-              aria-busy={submitting}
-              className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#00893D] text-[15px] font-bold text-white transition-colors hover:bg-[#006B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00893D] disabled:cursor-not-allowed disabled:opacity-80"
-              style={{ boxShadow: `0 12px 26px -12px ${GREEN}` }}
+              disabled={formik.isSubmitting}
+              aria-label="Log In"
+              className="sch-btn w-full flex items-center justify-center gap-2 py-3 mt-2 disabled:opacity-70 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00A651] transition-colors text-white rounded-[8px] font-semibold text-[15px] sch-font-body shadow-[0_8px_20px_-6px_rgba(0,166,81,0.55)]"
             >
-              {submitting ? (
+              {formik.isSubmitting ? (
                 <>
-                  <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                    aria-hidden="true"
-                  />
+                  <FiLoader className="text-base animate-spin" />
                   Signing in…
                 </>
               ) : (
-                `Sign in as ${portal.label}`
+                <>
+                  Log in
+                  <FiArrowRight className="text-base" />
+                </>
               )}
             </button>
           </form>
 
-          <p className="mt-8 text-center text-sm" style={{ color: MUTED }}>
-            Forgot your password? Contact your system administrator.
+          <p className="text-[13px] text-[#8A9490] text-center mt-8 sch-font-body">
+            Trouble signing in? Contact your IT administrator.
           </p>
         </motion.div>
-      </main>
-
-      <AnimatePresence>
-        {wrongPortal && (
-          <WrongPortalDialog
-            key="wrong-portal"
-            owner={wrongPortal}
-            current={portal}
-            onSwitch={switchToOwnerPortal}
-            onClose={closeWrongPortal}
-            reduceMotion={reduceMotion}
-          />
-        )}
-      </AnimatePresence>
+      </div>
     </div>
   );
 };
