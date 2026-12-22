@@ -1,7 +1,25 @@
 import { useReducer, useState, useEffect } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  FiUser,
+  FiUsers,
+  FiBriefcase,
+  FiLock,
+  FiEye,
+  FiEyeOff,
+  FiAlertCircle,
+  FiAlertTriangle,
+  FiClock,
+  FiCalendar,
+  FiFileText,
+  FiUserPlus,
+  FiInbox,
+  FiCheckCircle,
+  FiTarget,
+} from "react-icons/fi";
 import useAuth from "../../hooks/useAuth";
 import axiosInstance from "../../components/common/AxiosInstance";
 import { FiUser, FiLock, FiArrowRight, FiEye, FiEyeOff, FiLoader } from "react-icons/fi";
@@ -61,6 +79,8 @@ const loginReducer = (state, action) => {
   switch (action.type) {
     case "SET_ERROR":
       return { ...state, error: action.payload };
+    case "CLEAR_ERROR":
+      return state.error ? { ...state, error: "" } : state;
     default:
       return state;
   }
@@ -93,27 +113,90 @@ const LogIn = () => {
   });
 
   const formik = useFormik({
-    initialValues: { username: "", password: "" },
+    initialValues: { username: savedUsername, password: "" },
     validationSchema: Yup.object({
-      username: Yup.string().required("Username is required"),
-      password: Yup.string().required("Password is required"),
+      username: Yup.string().trim().required("Enter your username"),
+      password: Yup.string().required("Enter your password"),
     }),
     onSubmit: async (values) => {
       dispatch({ type: "SET_ERROR", payload: "" });
       try {
-        const response = await axiosInstance.post("/auth/login", values);
+        const response = await axiosInstance.post("/auth/login", { ...values, username });
         const { token, role, EmpId } = response.data;
-        login(token, role, EmpId);
 
-        if (role === "Admin") navigate("/admin/dashboard");
-        else if (role === "Manager") navigate("/manager/dashboard");
-        else if (role === "User") navigate("/user/dashboard");
-        else navigate("/login");
+        // Validate BEFORE saving a session, so a wrong portal or unknown
+        // role never leaves the user half signed-in.
+        const destination = ROLE_ROUTES[role];
+        const owner = PORTALS.find((p) => p.roles.includes(role));
+
+        if (!destination || !owner) {
+          dispatch({
+            type: "SET_ERROR",
+            payload: "Your account has no dashboard assigned. Contact your administrator.",
+          });
+          return;
+        }
+        if (owner.key !== portal.key) {
+          // Wrong tab: nothing is saved. Show the popup instead.
+          setWrongPortal(owner);
+          return;
+        }
+
+        writeSavedUsername(remember ? username : "");
+        login(token, role, EmpId);
+        navigate(destination, { replace: true });
       } catch (error) {
-        dispatch({ type: "SET_ERROR", payload: "Invalid username or password." });
+        dispatch({ type: "SET_ERROR", payload: getErrorMessage(error) });
+        if (error.response) {
+          setFieldValue("password", "", false);
+          passwordRef.current?.focus();
+        }
       }
     },
   });
+
+  const submitting = formik.isSubmitting;
+  const usernameError = formik.touched.username && formik.errors.username;
+  const passwordError = formik.touched.password && formik.errors.password;
+
+  const handleChange = (e) => {
+    dispatch({ type: "CLEAR_ERROR" });
+    formik.handleChange(e);
+  };
+
+  // Each portal has its own link (/login?portal=hr), so a bookmark opens the right tab.
+  const selectPortal = (key) => {
+    if (key === portal.key) return;
+    dispatch({ type: "CLEAR_ERROR" });
+    setSearchParams({ portal: key }, { replace: true });
+  };
+
+  // Popup: "Go to X portal" switches the tab; typed username/password are kept.
+  const switchToOwnerPortal = () => {
+    const key = wrongPortal?.key;
+    setWrongPortal(null);
+    if (key) setSearchParams({ portal: key }, { replace: true });
+    requestAnimationFrame(() => submitRef.current?.focus());
+  };
+
+  // Popup: "Try again" closes it and puts the cursor back in the password field.
+  const closeWrongPortal = () => {
+    setWrongPortal(null);
+    requestAnimationFrame(() => passwordRef.current?.focus());
+  };
+
+  const handlePortalKey = (e, index) => {
+    const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const next = (index + move + PORTALS.length) % PORTALS.length;
+    selectPortal(PORTALS[next].key);
+    e.currentTarget.parentElement.querySelectorAll('[role="radio"]')[next]?.focus();
+  };
+
+  const detectCapsLock = (e) => {
+    if (typeof e.getModifierState === "function") setCapsLock(e.getModifierState("CapsLock"));
+  };
 
   return (
     <div className="min-h-screen flex bg-[#F7FAF8] font-sans text-[#10201A]">
@@ -390,6 +473,17 @@ const LogIn = () => {
       </div>
     </div>
   );
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Wrapper:  /login   /login?portal=hr   /login?portal=manager               */
+/*  Works on your existing /login route. Missing or unknown value = Employee.  */
+/* -------------------------------------------------------------------------- */
+
+const LogIn = () => {
+  const [searchParams] = useSearchParams();
+  const portal = PORTALS.find((p) => p.key === searchParams.get("portal")) || PORTALS[0];
+  return <LoginScreen portal={portal} />;
 };
 
 export default LogIn;
