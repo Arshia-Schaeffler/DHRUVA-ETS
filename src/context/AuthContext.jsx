@@ -62,6 +62,7 @@
 import { createContext, useState, useEffect, useContext } from "react";
 import { jwtDecode } from "jwt-decode";
 import { useNavigate } from "react-router-dom";
+import axiosInstance from "../components/common/AxiosInstance";
 
 const AuthContext = createContext();
 
@@ -97,12 +98,13 @@ export const AuthProvider = ({ children }) => {
       logout();
       navigate("/login");
     }
-  }, []);
+  }, [navigate]);
 
   // ---------------------------------------------------
   //  Fetch user profile from backend (auto)
   // ---------------------------------------------------
   useEffect(() => {
+    const controller = new AbortController();
     const fetchProfile = async () => {
       if (!auth.token || !auth.empId) {
         setUser(null);
@@ -111,26 +113,19 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const res = await fetch(
-          `http://localhost:9000/api/employee/employee/${auth.empId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${auth.token}`,
-            },
-          }
-        );
-
-        const data = await res.json();
-        setUser(data); // Profile store
+        const response = await axiosInstance.get(`/employee/employee/${auth.empId}`, { signal: controller.signal });
+        setUser(response.data); // Profile store
       } catch (error) {
+        if (error?.name === "CanceledError" || error?.code === "ERR_CANCELED") return;
         console.error("Profile fetch error:", error);
         setUser(null);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchProfile();
+    return () => controller.abort();
   }, [auth]);
 
   // ---------------------------------------------------
@@ -159,13 +154,19 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const updateUser = (updatedUser) => {
+    setUser((current) => current ? { ...current, ...updatedUser } : updatedUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ auth, user, loading, login, logout }}>
+    <AuthContext.Provider value={{ auth, user, loading, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
+// Keep the context hook here with its provider for backwards-compatible imports.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 export default AuthContext;

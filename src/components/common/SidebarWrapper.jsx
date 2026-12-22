@@ -253,7 +253,11 @@
 // export default SidebarWrapper;
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import Swal from "sweetalert2";
+import useAuth from "../../hooks/useAuth";
+// framer-motion exposes animated elements through a lowercase JSX namespace.
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiChevronLeft,
@@ -264,11 +268,9 @@ import {
 } from "react-icons/fi";
 
 /**
- * Sidebar – light, quiet, one accent colour.
- *
- *  Green  #00893D  → active item, focus rings, badge. Nothing else is coloured.
- *  Ink    #1A211E  → text          Muted #56625C → secondary text
- *  Line   #E3E8E5  → borders       Hover #F1F4F2 / Active tint #E8F3EC
+ * Sidebar – graphite navigation with the same restrained emerald accent as login.
+ * The Schaeffler logo stays untouched; the charcoal shell echoes the login page
+ * and keeps green for selected navigation and small interaction cues.
  *
  * LOGO: put the official files in your Vite `public/` folder
  *   public/schaeffler-logo.svg        (full logo, shown when expanded)
@@ -277,8 +279,6 @@ import {
  *
  * Widths are unchanged (256px open, 72px collapsed), so your layout margins still fit.
  */
-
-const GREEN = "#00893D";
 
 const getInitials = (name = "") =>
   name
@@ -297,7 +297,7 @@ const getInitials = (name = "") =>
 const Wordmark = ({ compact }) => (
   <span
     className="select-none font-extrabold tracking-wide"
-    style={{ color: GREEN, fontSize: compact ? 20 : 15 }}
+    style={{ color: "#00893D", fontSize: compact ? 20 : 15 }}
   >
     {compact ? "S" : "SCHAEFFLER"}
   </span>
@@ -354,7 +354,7 @@ const Tip = ({ label, enabled, className = "", children }) => {
               exit={{ opacity: 0, x: -6, y: "-50%" }}
               transition={{ duration: 0.12 }}
               style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 60 }}
-              className="pointer-events-none whitespace-nowrap rounded-md bg-[#1A211E] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+              className="pointer-events-none whitespace-nowrap rounded-lg border border-[#34453A] bg-[#202B24] px-2.5 py-1.5 text-xs font-medium text-white shadow-xl"
             >
               {label}
             </motion.div>
@@ -381,14 +381,14 @@ const NavRow = ({ item, expanded, isSub, onNavigate }) => {
         onClick={onNavigate}
         aria-label={!expanded ? collapsedLabel : undefined}
         className={({ isActive }) =>
-          `relative flex h-10 items-center rounded-lg outline-none transition-colors duration-150
-           focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00893D]
+          `group relative flex h-10 items-center rounded-lg outline-none transition-colors duration-150
+           focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#68C98A]
            ${expanded ? "gap-3 px-3" : "justify-center"}
            ${isSub ? "text-[13px]" : "text-[14px]"}
            ${
              isActive
-               ? "bg-[#E8F3EC] font-semibold text-[#006B30]"
-               : "text-[#3B4742] hover:bg-[#F1F4F2] hover:text-[#1A211E]"
+               ? "bg-white font-semibold text-[#007A36] shadow-[0_5px_18px_rgba(0,0,0,0.16)]"
+               : "text-[#BAC4D2] hover:bg-white/[0.055] hover:text-white"
            }`
         }
       >
@@ -398,12 +398,12 @@ const NavRow = ({ item, expanded, isSub, onNavigate }) => {
               <motion.span
                 layoutId={isSub ? "sidebar-bar-sub" : "sidebar-bar-main"}
                 transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#00893D]"
+                className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#00893D] shadow-[0_0_12px_rgba(0,137,61,0.45)]"
                 aria-hidden="true"
               />
             )}
             <span
-              className={`shrink-0 text-[17px] ${isActive ? "text-[#00893D]" : "text-[#6B7A73]"}`}
+              className={`shrink-0 text-[17px] ${isActive ? "text-[#00893D]" : "text-[#9CAA9F] group-hover:text-white"}`}
               aria-hidden="true"
             >
               {item.icon}
@@ -427,7 +427,7 @@ const NavRow = ({ item, expanded, isSub, onNavigate }) => {
                 </span>
               ) : (
                 <span
-                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#00893D] ring-2 ring-white"
+                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#45C777] ring-2 ring-[#17201C]"
                   aria-hidden="true"
                 />
               )
@@ -458,6 +458,7 @@ const SidebarWrapper = ({
   mobileOpen = false,
   setMobileOpen,
 }) => {
+  const { auth, user: authUser } = useAuth();
   const isDesktop = useIsDesktop();
   const expanded = isDesktop ? open : true; // the mobile drawer is always full width
   const drawerOpen = !isDesktop && mobileOpen;
@@ -472,6 +473,30 @@ const SidebarWrapper = ({
   const closeDrawer = () => setMobileOpenRef.current?.(false);
 
   const roleLabel = subtitle || title.replace(/\s*panel$/i, "");
+  const authName = [authUser?.FirstName, authUser?.LastName].filter(Boolean).join(" ") || authUser?.name || authUser?.username || roleLabel;
+  const photo = authUser?.Photo && /^https?:\/\//i.test(authUser.Photo)
+    ? authUser.Photo
+    : authUser?.Photo ? `${(import.meta.env.VITE_BASE_API_URL || "").replace(/\/api\/?$/, "")}/uploads/${authUser.Photo}` : "";
+  const footerUser = user || (authUser || auth?.role ? {
+    name: authName,
+    role: authUser?.Role || authUser?.role || auth?.role || roleLabel,
+    photo,
+  } : null);
+
+  const requestLogout = async () => {
+    const result = await Swal.fire({
+      title: "Log out?",
+      text: "You will be signed out of your account.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#00893D",
+      cancelButtonColor: "#87938B",
+      confirmButtonText: "Yes, log out",
+      cancelButtonText: "Stay signed in",
+      reverseButtons: true,
+    });
+    if (result.isConfirmed) onLogout?.();
+  };
 
   // Mobile drawer: Escape closes, page behind doesn't scroll, focus moves in.
   useEffect(() => {
@@ -507,7 +532,7 @@ const SidebarWrapper = ({
 
       <aside
         aria-label={title || "Sidebar"}
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#E3E8E5] bg-white
+          className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#2B3931] bg-gradient-to-b from-[#17201C] via-[#141D18] to-[#19241E] text-slate-100 shadow-[8px_0_32px_rgba(9,14,24,0.12)]
           transition-[width,transform,visibility] duration-300 ease-out motion-reduce:transition-none
           w-64 ${open ? "md:w-64" : "md:w-[72px]"}
           ${mobileOpen ? "visible translate-x-0 shadow-xl md:shadow-none" : "invisible -translate-x-full md:visible md:translate-x-0"}
@@ -519,14 +544,14 @@ const SidebarWrapper = ({
           onClick={() => setOpen(!open)}
           aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
           aria-expanded={open}
-          className="absolute -right-3 top-[22px] z-10 hidden h-6 w-6 place-items-center rounded-full border border-[#D6DDD9] bg-white text-[#56625C] shadow-sm outline-none transition-colors hover:text-[#00893D] focus-visible:ring-2 focus-visible:ring-[#00893D] md:grid"
+          className="absolute -right-3 top-[22px] z-10 hidden h-6 w-6 place-items-center rounded-full border border-[#3A4B40] bg-[#202B24] text-[#B2C0B6] shadow-md outline-none transition-colors hover:border-[#68C98A] hover:text-white focus-visible:ring-2 focus-visible:ring-[#68C98A] md:grid"
         >
           {open ? <FiChevronLeft size={14} /> : <FiChevronRight size={14} />}
         </button>
 
         {/* Brand row */}
         <div
-          className={`flex h-16 shrink-0 items-center border-b border-[#E3E8E5] ${
+            className={`flex h-16 shrink-0 items-center border-b border-white/[0.07] ${
             expanded ? "justify-between px-5" : "justify-center"
           }`}
         >
@@ -555,8 +580,8 @@ const SidebarWrapper = ({
 
             {expanded && roleLabel && (
               <>
-                <span className="h-5 w-px shrink-0 bg-[#D6DDD9]" aria-hidden="true" />
-                <span className="truncate text-[13px] font-medium text-[#56625C]">
+                <span className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
+                <span className="truncate text-[13px] font-medium text-[#AAB7AC]">
                   {roleLabel}
                 </span>
               </>
@@ -568,14 +593,14 @@ const SidebarWrapper = ({
             type="button"
             onClick={closeDrawer}
             aria-label="Close menu"
-            className="grid h-8 w-8 place-items-center rounded-md text-[#56625C] outline-none hover:bg-[#F1F4F2] focus-visible:ring-2 focus-visible:ring-[#00893D] md:hidden"
+            className="grid h-8 w-8 place-items-center rounded-lg text-[#B2C0B6] outline-none hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-[#68C98A] md:hidden"
           >
             <FiX size={18} />
           </button>
         </div>
 
         {/* Navigation */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-width:thin] [scrollbar-color:#D6DDD9_transparent]">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-width:thin] [scrollbar-color:#475569_transparent]">
           <nav aria-label="Main" className="space-y-1">
             {menuItems.map((item) => (
               <NavRow key={item.path} item={item} expanded={expanded} onNavigate={closeDrawer} />
@@ -590,7 +615,7 @@ const SidebarWrapper = ({
                   onClick={() => setTeamsOpen((v) => !v)}
                   aria-expanded={teamsOpen}
                   aria-controls="sidebar-teams"
-                  className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-xs font-semibold text-[#56625C] outline-none transition-colors hover:text-[#1A211E] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00893D]"
+                  className="mb-1 flex w-full items-center justify-between rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#97A69B] outline-none transition-colors hover:bg-white/[0.04] hover:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#68C98A]"
                 >
                   Teams
                   <FiChevronDown
@@ -600,7 +625,7 @@ const SidebarWrapper = ({
                   />
                 </button>
               ) : (
-                <div className="mx-3 mb-2 h-px bg-[#E3E8E5]" aria-hidden="true" />
+                <div className="mx-3 mb-2 h-px bg-white/[0.10]" aria-hidden="true" />
               )}
 
               <AnimatePresence initial={false}>
@@ -631,40 +656,31 @@ const SidebarWrapper = ({
         </div>
 
         {/* Footer: user card + log out */}
-        {(user || onLogout) && (
-          <div className="shrink-0 border-t border-[#E3E8E5] p-3">
-            {user ? (
+        {(footerUser || onLogout) && (
+          <div className="shrink-0 border-t border-white/[0.08] bg-black/[0.08] p-3">
+            {footerUser ? (
               <div
                 className={`flex items-center ${
-                  expanded ? "gap-3 rounded-xl px-2 py-1.5" : "flex-col gap-2 py-1"
+                  expanded ? "gap-2 rounded-xl px-1 py-1.5" : "flex-col gap-2 py-1"
                 }`}
               >
-                <Tip label={user.name} enabled={!expanded} className="shrink-0">
-                  <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-[#E8F3EC] text-[13px] font-semibold text-[#006B30]">
-                    {user.photo ? (
-                      <img src={user.photo} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      user.initials || getInitials(user.name)
-                    )}
-                  </span>
-                </Tip>
-
-                {expanded && (
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-[#1A211E]">
-                      {user.name}
-                    </p>
-                    <p className="truncate text-[12px] text-[#56625C]">{user.role}</p>
-                  </div>
-                )}
+                <Link to="/profile" onClick={closeDrawer} aria-label={`Open ${footerUser.name} profile`} className={`flex min-w-0 items-center rounded-lg outline-none transition hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-[#68C98A] ${expanded ? "flex-1 gap-3 px-1.5 py-1" : "justify-center p-1"}`}>
+                  <Tip label={footerUser.name} enabled={!expanded} className="shrink-0">
+                    <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-[#24382C] text-[13px] font-semibold text-[#9AE3B4] ring-1 ring-white/[0.08]">
+                      {footerUser.initials || getInitials(footerUser.name)}
+                      {footerUser.photo && <img src={footerUser.photo} alt="" onError={(event) => event.currentTarget.remove()} className="absolute inset-0 h-full w-full object-cover" />}
+                    </span>
+                  </Tip>
+                  {expanded && <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold text-white">{footerUser.name}</p><p className="truncate text-[12px] text-[#97A69B]">{footerUser.role}</p></div>}
+                </Link>
 
                 {onLogout && (
                   <Tip label="Log out" enabled={!expanded} className="shrink-0">
                     <button
                       type="button"
-                      onClick={onLogout}
+                      onClick={requestLogout}
                       aria-label="Log out"
-                      className="grid h-9 w-9 place-items-center rounded-lg text-[#56625C] outline-none transition-colors hover:bg-[#F1F4F2] hover:text-[#1A211E] focus-visible:ring-2 focus-visible:ring-[#00893D]"
+                      className="grid h-9 w-9 place-items-center rounded-lg text-[#97A69B] outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-[#68C98A]"
                     >
                       <FiLogOut size={16} />
                     </button>
@@ -675,13 +691,13 @@ const SidebarWrapper = ({
               <Tip label="Log out" enabled={!expanded}>
                 <button
                   type="button"
-                  onClick={onLogout}
+                  onClick={requestLogout}
                   aria-label="Log out"
-                  className={`flex h-10 w-full items-center rounded-lg text-[14px] text-[#3B4742] outline-none transition-colors hover:bg-[#F1F4F2] hover:text-[#1A211E] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00893D] ${
+                  className={`flex h-10 w-full items-center rounded-lg text-[14px] text-[#C3CDC6] outline-none transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#68C98A] ${
                     expanded ? "gap-3 px-3" : "justify-center"
                   }`}
                 >
-                  <FiLogOut size={17} className="shrink-0 text-[#6B7A73]" aria-hidden="true" />
+                  <FiLogOut size={17} className="shrink-0 text-[#97A69B]" aria-hidden="true" />
                   {expanded && <span>Log out</span>}
                 </button>
               </Tip>
