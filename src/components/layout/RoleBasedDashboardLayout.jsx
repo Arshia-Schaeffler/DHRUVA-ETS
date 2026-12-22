@@ -12,14 +12,15 @@ import EmployeeSidebar from "./sidebar/EmployeeSidebar";
 
 const RoleBasedDashboardLayout = ({ role }) => {
   const [open, setOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
-  const handleDrawerToggle = () => setOpen(!open);
+  const handleDrawerToggle = () => setMobileOpen((value) => !value);
   const toggleDarkMode = () => setDarkMode(!darkMode);
 
   // Dynamically choose sidebar based on role
   const renderSidebar = () => {
-    const commonProps = { open, setOpen, darkMode };
+    const commonProps = { open, setOpen, darkMode, mobileOpen, setMobileOpen };
 
     switch (role) {
       case "Admin":
@@ -39,7 +40,9 @@ const RoleBasedDashboardLayout = ({ role }) => {
       <div className="flex-1 flex flex-col transition-all duration-300">
         <Navbar
           open={open}
-          handleDrawerToggle={handleDrawerToggle}
+          onMenuClick={handleDrawerToggle}
+          mobileOpen={mobileOpen}
+          closedWidth={72}
           darkMode={darkMode}
           toggleDarkMode={toggleDarkMode}
         />
