@@ -5,10 +5,11 @@ import {
   FaUserTie,
   FaRegStickyNote,
   FaPaperclip,
+  FaTimes,
 } from "react-icons/fa";
 import { Formik, Form } from "formik";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import FilterDatePicker from "../../components/common/FilterDatePicker";
 import FormSelect from "../../components/common/FormSelect";
 
@@ -23,6 +24,14 @@ const ApplyLeaveForm = ({
   const [showPopup, setShowPopup] = useState(false);
   const [popupMessage, setPopupMessage] = useState("");
   const [attachedFile, setAttachedFile] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleRemoveFile = () => {
+    setAttachedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   return (
     <>
@@ -64,7 +73,7 @@ const ApplyLeaveForm = ({
               setPopupMessage(" Leave application submitted successfully!");
               setShowPopup(true);
               resetForm();
-              setAttachedFile(null);
+              handleRemoveFile();
             } catch (err) {
               console.error(err);
               setPopupMessage(" Something went wrong. Please try again!");
@@ -74,7 +83,7 @@ const ApplyLeaveForm = ({
             }
           }}
         >
-          {({ values, setFieldValue, isSubmitting }) => {
+          {({ values, setFieldValue, isSubmitting, resetForm }) => {
             // Debug: Check if users array is received
             console.log("ApplyLeaveForm users:", users);
 
@@ -105,7 +114,7 @@ const ApplyLeaveForm = ({
                       <option value="Sick Leave">Sick Leave</option>
                       <option value="Casual Leave">Casual Leave</option>
                       <option value="Earned Leave">Earned Leave</option>
-                       <option value="Comp Off">Comp Off</option>
+                      <option value="Comp Off">Comp Off</option>
                     </select>
                   </div>
 
@@ -159,16 +168,42 @@ const ApplyLeaveForm = ({
                     Attach Document (Optional)
                   </label>
                   <input
+                    ref={fileInputRef}
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                    onChange={(e) => setAttachedFile(e.target.files[0])}
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setAttachedFile(e.target.files[0]);
+                      }
+                    }}
                     className="block w-full text-sm text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg cursor-pointer bg-white dark:bg-gray-800 p-2 focus:ring-2 focus:ring-[#00A65A] outline-none transition-all"
                   />
                   {attachedFile && (
-                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                      Attached:{" "}
-                      <strong className="text-[#006D3C]">{attachedFile.name}</strong>
-                    </p>
+                    <div className="mt-2.5 flex items-center justify-between p-2.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FaPaperclip className="text-[#006D3C] shrink-0" size={14} />
+                        <span className="text-sm text-gray-700 dark:text-gray-300 truncate">
+                          Attached:{" "}
+                          <strong className="text-[#006D3C] font-semibold">
+                            {attachedFile.name}
+                          </strong>
+                        </span>
+                        {attachedFile.size ? (
+                          <span className="text-xs text-gray-400 shrink-0">
+                            ({(attachedFile.size / 1024).toFixed(1)} KB)
+                          </span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveFile}
+                        title="Remove attached file"
+                        className="ml-3 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/50 dark:text-red-400 rounded-md transition-colors shrink-0"
+                      >
+                        <FaTimes size={12} />
+                        Remove
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -195,7 +230,11 @@ const ApplyLeaveForm = ({
                 {/* Buttons */}
                 <div className="flex justify-end gap-4 pt-4">
                   <button
-                    type="reset"
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      handleRemoveFile();
+                    }}
                     className="px-5 py-2.5 rounded-full border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 font-medium transition-all duration-200"
                   >
                     Reset
