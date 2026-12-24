@@ -11,12 +11,14 @@ import { createElement, useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../../hooks/useAuth";
 import useAttendance from "../../hooks/useAttendance";
+import { meetingIsVisibleTo, useMeetings } from "../common/meetingStore";
 
 const MENUS = {
   admin: {
     pages: [
       { label: "Dashboard", to: "/admin/dashboard", icon: FiHome },
       { label: "Report", to: "/admin/report", icon: FiFileText },
+      { label: "Calendar", to: "/admin/calendar", icon: FiCalendar },
       { label: "Employees", to: "/admin/employees", icon: FiUsers },
       { label: "Customers", to: "/admin/customers", icon: FiUser },
       { label: "Projects", to: "/admin/projects", icon: FiBriefcase },
@@ -32,6 +34,7 @@ const MENUS = {
     pages: [
       { label: "Dashboard", to: "/manager/dashboard", icon: FiHome },
       { label: "Report", to: "/manager/report", icon: FiFileText },
+      { label: "Calendar", to: "/manager/calendar", icon: FiCalendar },
       { label: "Team", to: "/manager/team", icon: FiUsers },
       { label: "Time Tracking", to: "/manager/time-tracker", icon: FiClock },
       { label: "Projects", to: "/manager/projects", icon: FiBriefcase },
@@ -47,6 +50,7 @@ const MENUS = {
 MENUS.employee = {
   pages: [
     { label: "Dashboard", to: "/user/dashboard", icon: FiHome },
+    { label: "Calendar", to: "/user/calendar", icon: FiCalendar },
     { label: "Time Tracking", to: "/user/time-tracker", icon: FiClock },
     { label: "Projects", to: "/user/projects", icon: FiBriefcase },
     { label: "Leave", to: "/user/leave", icon: FiCalendar },
@@ -86,6 +90,7 @@ const iconBtn =
 const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closedWidth = 72 }) => {
   const { auth, user, logout } = useAuth();
   const { attendance, loading: attendanceLoading, saving: attendanceSaving, perform: attendanceAction } = useAttendance(Boolean(auth?.empId));
+  const meetings = useMeetings();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -181,6 +186,77 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
     { id: Date.now(), title, text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), read: false },
     ...current,
   ].slice(0, 20));
+
+  // Keep the in-app activity menu in sync with timesheet reviews while a user is signed in.
+  useEffect(() => {
+    if (!auth?.empId) return undefined;
+    let active = true;
+    const snapshotKey = `navbar:timesheet-snapshot:${auth.empId}:${base}`;
+    const isEmployee = base === "user" || base === "employee";
+    const endpoint = isEmployee ? "/empTimesheet/get-timesheets" : "/empTimesheet/get-allEmpTimesheetData";
+    const getRows = (payload) => Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : [];
+    const reasonFor = (entry) => entry.RejectionReason || entry.ManagerComment || entry.ManagerRemarks || entry.ApprovalComment || entry.ReviewComment || entry.ReviewNotes || "";
+    const checkTimesheets = async () => {
+      try {
+        const response = await axiosInstance.get(endpoint);
+        if (!active) return;
+        const rows = getRows(response.data);
+        const current = Object.fromEntries(rows.filter((row) => row.TimeSheetId != null).map((row) => [String(row.TimeSheetId), {
+          status: row.ManagerApproval || "Pending",
+          employee: row.EmployeeName || row.Employee?.FirstName || "Employee",
+          reason: reasonFor(row),
+        }]));
+        let previous = null;
+        try { previous = JSON.parse(safeGet(snapshotKey) || "null"); } catch { previous = null; }
+        if (previous && typeof previous === "object") {
+          const notices = [];
+          Object.entries(current).forEach(([id, entry]) => {
+            const old = previous[id];
+            if (!old) {
+              if (!isEmployee && entry.status === "Pending") notices.push({ id: `timesheet:new:${id}`, title: "Timesheet ready for review", text: `${entry.employee} submitted a work entry for manager review.`, to: base === "manager" ? "/manager/time-tracker" : "/admin/report" });
+            } else if (old.status === "Pending" && entry.status !== "Pending") {
+              if (isEmployee) notices.push({ id: `timesheet:${id}:${entry.status}`, title: entry.status === "Rejected" ? "Timesheet needs an update" : "Timesheet approved", text: entry.status === "Rejected" ? (entry.reason || "Your manager returned a work entry. Open your report to see the review.") : "Your manager approved a work entry.", to: "/user/report" });
+              else notices.push({ id: `timesheet:${id}:${entry.status}`, title: `Timesheet ${entry.status.toLowerCase()}`, text: `${entry.employee}'s work entry is now ${entry.status.toLowerCase()}.`, to: base === "manager" ? "/manager/time-tracker" : "/admin/report" });
+            }
+          });
+          if (notices.length) setNotifications((currentNotices) => {
+            const known = new Set(currentNotices.map((notice) => String(notice.id)));
+            const fresh = notices.filter((notice) => !known.has(String(notice.id))).map((notice) => ({ ...notice, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), read: false }));
+            return [...fresh, ...currentNotices].slice(0, 20);
+          });
+        }
+        safeSet(snapshotKey, JSON.stringify(current));
+      } catch {
+        // Keep the rest of the navigation usable when timesheet alerts are unavailable.
+      }
+    };
+    checkTimesheets();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") checkTimesheets(); }, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [auth?.empId, base, notificationKey]);
+
+  useEffect(() => {
+    if (!auth?.empId && base !== "admin") return;
+    const nowTime = Date.now();
+    const calendarPath = base === "admin" ? "/admin/calendar" : base === "manager" ? "/manager/calendar" : "/user/calendar";
+    const upcoming = meetings.filter((meeting) => {
+      const start = new Date(`${meeting.date}T${meeting.start || "10:00"}:00`).getTime();
+      return Number.isFinite(start) && start >= nowTime && start - nowTime <= 24 * 60 * 60 * 1000 && meetingIsVisibleTo(meeting, base, auth.empId);
+    });
+    if (!upcoming.length) return;
+    setNotifications((current) => {
+      const known = new Set(current.map((item) => String(item.id)));
+      const fresh = upcoming.filter((meeting) => !known.has(`meeting:${meeting.id}`)).map((meeting) => ({
+        id: `meeting:${meeting.id}`,
+        title: "Upcoming meeting",
+        text: `${meeting.title} · ${meeting.project} · ${new Date(`${meeting.date}T${meeting.start}:00`).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}${meeting.host ? ` · Host: ${meeting.host}` : ""}`,
+        to: calendarPath,
+        time: "Scheduled",
+        read: false,
+      }));
+      return fresh.length ? [...fresh, ...current].slice(0, 30) : current;
+    });
+  }, [auth?.empId, base, meetings]);
 
   const handlePunch = async () => {
     if (attendanceLoading || attendanceSaving || isShiftComplete) return;
@@ -359,7 +435,7 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
               {menu === "notif" && (
                 <motion.div {...dropdownMotion} className={`${panel} w-80 max-w-[calc(100vw-2rem)]`}>
                   <div className="flex items-center justify-between border-b border-[#EDF0EE] bg-[#FAFCFB] px-4 py-3">
-                    <div><p className="text-sm font-semibold text-[#1A211E]">Notifications</p><p className="mt-0.5 text-xs text-[#87938B]">Local activity for this account</p></div>
+                    <div><p className="text-sm font-semibold text-[#1A211E]">Notifications</p><p className="mt-0.5 text-xs text-[#87938B]">Shift activity and timesheet review updates</p></div>
                     {unread > 0 && (
                       <button type="button" onClick={markAllRead} className="text-xs font-semibold text-[#00893D] hover:underline">
                         Mark all as read
@@ -374,7 +450,7 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
                         <button
                           type="button"
                           key={n.id}
-                          onClick={() => markRead(n.id)}
+                          onClick={() => { markRead(n.id); if (n.to) navigate(n.to); }}
                           className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F7F9F8] ${n.read ? "" : "bg-[#F3F8F4]"}`}
                         >
                           <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? "bg-transparent" : "bg-[#00893D]"}`} />

@@ -40,6 +40,7 @@ const formatDuration = (seconds) => {
 const formatDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
 const formatTime = (value) => value ? String(value).slice(0, 5) : "—";
 const displayStatus = (value, fallback = "Pending") => String(value || fallback).trim();
+const getReviewNote = (entry) => entry.RejectionReason || entry.ManagerComment || entry.ManagerRemarks || entry.ApprovalComment || entry.ReviewComment || entry.ReviewNotes || "";
 const approvalTone = (value) => ({ Approved: "bg-[#E8F5ED] text-[#007A36] ring-[#BFE2CB]", Rejected: "bg-rose-50 text-rose-700 ring-rose-200", Pending: "bg-amber-50 text-amber-700 ring-amber-200" })[value] || "bg-slate-50 text-slate-600 ring-slate-200";
 const taskTone = (value) => ({ Completed: "bg-[#E8F5ED] text-[#007A36]", "In Progress": "bg-blue-50 text-blue-700", Pending: "bg-amber-50 text-amber-700" })[value] || "bg-slate-50 text-slate-600";
 
@@ -81,6 +82,7 @@ export default function EmployeeReport() {
         WorkDetails: entry.WorkDetails || "",
         TaskStatus: displayStatus(entry.TaskStatus, "Completed"),
         ManagerApproval: displayStatus(entry.ManagerApproval),
+        reviewNote: getReviewNote(entry),
         seconds: durationSeconds(entry.TotalTimeSpent ?? entry.Duration),
         rowId: entry.TimeSheetId ?? entry.DetailId ?? `${entry.WorkDate || "date"}-${entry.WorkStartTime || index}-${index}`,
       })));
@@ -170,10 +172,10 @@ export default function EmployeeReport() {
   const exportRows = filteredRecords.map((row) => ({
     Date: row.WorkDate, Project: row.ProjectName, "Work title": row.WorkTitle, "Work details": row.WorkDetails,
     "Start time": formatTime(row.WorkStartTime), "End time": formatTime(row.WorkEndTime),
-    "Hours logged": Number((row.seconds / 3600).toFixed(2)), "Task status": row.TaskStatus, "Manager approval": row.ManagerApproval,
+    "Hours logged": Number((row.seconds / 3600).toFixed(2)), "Task status": row.TaskStatus, "Manager approval": row.ManagerApproval, "Manager review note": row.reviewNote,
   }));
   const exportCsv = () => {
-    const headers = Object.keys(exportRows[0] || { Date: "", Project: "", "Work title": "", "Work details": "", "Start time": "", "End time": "", "Hours logged": "", "Task status": "", "Manager approval": "" });
+    const headers = Object.keys(exportRows[0] || { Date: "", Project: "", "Work title": "", "Work details": "", "Start time": "", "End time": "", "Hours logged": "", "Task status": "", "Manager approval": "", "Manager review note": "" });
     const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const content = [headers.map(quote).join(","), ...exportRows.map((row) => headers.map((header) => quote(row[header])).join(","))].join("\r\n");
     saveAs(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }), `my-timesheet-${fileSuffix}.csv`);
@@ -182,7 +184,7 @@ export default function EmployeeReport() {
     setExporting("excel");
     try {
       const sheet = XLSX.utils.json_to_sheet(exportRows);
-      sheet["!cols"] = [{ wch: 13 }, { wch: 24 }, { wch: 30 }, { wch: 48 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }];
+      sheet["!cols"] = [{ wch: 13 }, { wch: 24 }, { wch: 30 }, { wch: 48 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 48 }];
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, sheet, "My timesheet");
       saveAs(new Blob([XLSX.write(workbook, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `my-timesheet-${fileSuffix}.xlsx`);
@@ -194,7 +196,7 @@ export default function EmployeeReport() {
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       pdf.setTextColor(26, 33, 30); pdf.setFontSize(18); pdf.text("My timesheet report", 14, 17);
       pdf.setFontSize(9); pdf.setTextColor(86, 98, 92); pdf.text(`${range.startDate || "All dates"} to ${range.endDate || "All dates"} | ${filteredRecords.length} entries | ${formatDuration(summary.seconds)} logged`, 14, 24);
-      autoTable(pdf, { startY: 30, head: [["Date", "Project", "Work", "Start", "End", "Duration", "Task status", "Manager review"]], body: filteredRecords.map((row) => [row.WorkDate, row.ProjectName, `${row.WorkTitle}${row.WorkDetails ? ` - ${row.WorkDetails}` : ""}`.slice(0, 120), formatTime(row.WorkStartTime), formatTime(row.WorkEndTime), formatDuration(row.seconds), row.TaskStatus, row.ManagerApproval]), styles: { fontSize: 8, cellPadding: 2.5, textColor: [39, 50, 44], lineColor: [232, 236, 233] }, headStyles: { fillColor: [0, 137, 61], textColor: [255, 255, 255] }, alternateRowStyles: { fillColor: [247, 249, 248] }, margin: { left: 14, right: 14 } });
+      autoTable(pdf, { startY: 30, head: [["Date", "Project", "Work", "Start", "End", "Duration", "Task status", "Manager review", "Review note"]], body: filteredRecords.map((row) => [row.WorkDate, row.ProjectName, `${row.WorkTitle}${row.WorkDetails ? ` - ${row.WorkDetails}` : ""}`.slice(0, 120), formatTime(row.WorkStartTime), formatTime(row.WorkEndTime), formatDuration(row.seconds), row.TaskStatus, row.ManagerApproval, row.reviewNote || ""]), styles: { fontSize: 8, cellPadding: 2.5, textColor: [39, 50, 44], lineColor: [232, 236, 233] }, headStyles: { fillColor: [0, 137, 61], textColor: [255, 255, 255] }, alternateRowStyles: { fillColor: [247, 249, 248] }, margin: { left: 14, right: 14 } });
       pdf.save(`my-timesheet-${fileSuffix}.pdf`);
     } finally { setExporting(""); }
   };
@@ -214,6 +216,8 @@ export default function EmployeeReport() {
           {filtersOpen && <div className="mt-4 grid gap-3 border-t border-[#EDF0EE] pt-4 sm:grid-cols-3"><label className="grid gap-1.5 text-xs font-semibold text-[#64716A]">Project<select value={project} onChange={(event) => { setProject(event.target.value); setPage(1); }} className={inputClass}><option value="">All projects</option>{projectOptions.map((name) => <option key={name}>{name}</option>)}</select></label><label className="grid gap-1.5 text-xs font-semibold text-[#64716A]">Manager review<select value={approval} onChange={(event) => { setApproval(event.target.value); setPage(1); }} className={inputClass}><option value="">All reviews</option><option>Pending</option><option>Approved</option><option>Rejected</option></select></label><label className="grid gap-1.5 text-xs font-semibold text-[#64716A]">Task status<select value={taskStatus} onChange={(event) => { setTaskStatus(event.target.value); setPage(1); }} className={inputClass}><option value="">All task statuses</option><option>Pending</option><option>In Progress</option><option>Completed</option></select></label><div className="flex items-end sm:col-span-3"><button type="button" onClick={clearFilters} disabled={!activeFilters && !query && preset === "all"} className="text-xs font-semibold text-[#00893D] hover:underline disabled:opacity-40">Clear all filters</button><span className="ml-auto text-xs text-[#87938B]">{filteredRecords.length} matching entries</span></div></div>}</section>
 
         {error && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span><button type="button" onClick={() => loadReport()} className="self-start font-semibold hover:underline">Try again</button></div>}
+
+        {filteredRecords.filter((row) => row.ManagerApproval === "Rejected").map((row) => <aside key={`review-${row.rowId}`} className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"><Activity size={17} className="mt-0.5 shrink-0" /><div><p className="font-semibold">Manager returned “{row.WorkTitle}” · {formatDate(row.WorkDate)}</p><p className="mt-1 leading-5">{row.reviewNote || "No reason was included. Please contact your manager before changing this entry."}</p></div></aside>)}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
           { label: "Hours logged", value: loading ? "—" : formatDuration(summary.seconds), detail: `${filteredRecords.length} matching entries`, icon: Clock3, tone: "bg-[#E8F5ED] text-[#00893D]" },
