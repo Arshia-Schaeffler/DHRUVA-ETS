@@ -48,6 +48,7 @@ const formatHours = (minutes) => `${(minutes / 60).toFixed(1)} h`;
 const formatDuration = (minutes) => `${Math.floor(minutes / 60)}h ${Math.round(minutes % 60)}m`;
 const formatDate = (date) => date ? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
 const safeText = (value) => String(value ?? "").replace(/[\r\n]+/g, " ").trim();
+const getReviewNote = (entry) => entry.RejectionReason || entry.ManagerComment || entry.ManagerRemarks || entry.ApprovalComment || entry.ReviewComment || entry.ReviewNotes || "";
 
 const statusClass = (status) => {
   const value = String(status || "Pending").toLowerCase();
@@ -102,6 +103,7 @@ const Report = () => {
           employeeName: row.EmployeeName || (person ? `${person.Name ?? person.FirstName ?? ""} ${person.LastName ?? ""}`.trim() : `Employee #${row.resourceId ?? row.EmpId ?? "—"}`),
           ProjectName: row.ProjectName || row.Project?.ProjectName || "Unassigned",
           TaskStatus: row.TaskStatus || "Pending",
+          reviewNote: getReviewNote(row),
           minutes: parseDurationMinutes(row.TotalTimeSpent ?? row.Duration ?? row.TotalTimeSpentInMinutes / 60),
         };
       }));
@@ -319,6 +321,8 @@ const Report = () => {
         </section>
 
         {error && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span><button type="button" onClick={loadReport} className="self-start font-semibold hover:underline">Try again</button></div>}
+
+        {filteredRecords.filter((row) => row.TaskStatus && row.reviewNote && String(row.ManagerApproval).toLowerCase() === "rejected").map((row) => <aside key={`review-${row.id}`} className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"><Activity size={17} className="mt-0.5 shrink-0" /><div><p className="font-semibold">Manager review · {row.employeeName} · {formatDate(row.WorkDate)}</p><p className="mt-1 leading-5">{row.reviewNote}</p></div></aside>)}
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[

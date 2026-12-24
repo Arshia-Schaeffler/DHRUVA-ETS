@@ -30,6 +30,7 @@ import TimeTracking from "./Pages/employee/TimeTracking";
 import EmployeeDashboard from "./Pages/employee/EmployeeDashboard";
 // import Reports from "./Pages/admin/report/Reports";
 import TimeSheetTracker from "./Pages/manager/TimeSheetTracker";
+import MeetingsCalendar from "./Pages/common/MeetingsCalendar";
 import Projects from "./components/common/Projects";
 //import TeamAdmin from "./Pages/admin/TeamAdmin";
 import Teams from "./Pages/manager/Teams";
@@ -107,6 +108,7 @@ const App = () => {
           }
         >
           <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="calendar" element={<MeetingsCalendar role="admin" />} />
           <Route path="report" element={<Report />} />
           <Route path="employees" element={<Employee />} />
           <Route path="customers" element={<Customer />} />
@@ -126,6 +128,7 @@ const App = () => {
           }
         >
           <Route path="dashboard" element={<ManagerDashboard />} />
+          <Route path="calendar" element={<MeetingsCalendar role="manager" />} />
           <Route path="report" element={<ManagerReport />} />
           <Route path="team" element={<Teams />} />
           <Route path="time-tracker" element={<TimeSheetTracker />} />
@@ -146,6 +149,7 @@ const App = () => {
           }
         >
           <Route path="dashboard" element={<EmployeeDashboard />} />
+          <Route path="calendar" element={<MeetingsCalendar role="user" />} />
           <Route path="report" element={<EmployeeReport />} />
           <Route path="time-tracker" element={<TimeTracking />} />
           <Route path="projects" element={<Projects />} />

@@ -155,3 +155,58 @@ button, .hoverable {
   @apply text-xl font-semibold text-gray-800;
 }
 
+
+
+/* Modern shared calendar surfaces */
+.meeting-calendar .fc,
+.timesheet-calendar .fc {
+  --fc-border-color: #e8eeea;
+  --fc-page-bg-color: #fff;
+  --fc-neutral-bg-color: #f7f9f8;
+  --fc-today-bg-color: #f1f8f3;
+  color: #26312b;
+  font-family: Outfit, "Segoe UI", system-ui, sans-serif;
+}
+.meeting-calendar .fc .fc-toolbar,
+.timesheet-calendar .fc .fc-toolbar { gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.meeting-calendar .fc .fc-toolbar-chunk,
+.timesheet-calendar .fc .fc-toolbar-chunk { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.meeting-calendar .fc .fc-toolbar button,
+.timesheet-calendar .fc .fc-toolbar button {
+  border: 1px solid #dce5df; border-radius: 10px; background: #fff; color: #526057;
+  box-shadow: none; padding: 8px 11px; font-size: 12px; font-weight: 700;
+}
+.meeting-calendar .fc .fc-toolbar button:hover,
+.timesheet-calendar .fc .fc-toolbar button:hover { border-color: #b9dcc6; background: #f3f9f5; color: #007a36; }
+.meeting-calendar .fc .fc-toolbar button.fc-button-active,
+.timesheet-calendar .fc .fc-toolbar button.fc-button-active { border-color: #00893d; background: #00893d; color: white; }
+.meeting-calendar .fc .fc-toolbar button:disabled,
+.timesheet-calendar .fc .fc-toolbar button:disabled { opacity: .48; }
+.meeting-calendar .fc .fc-toolbar-title,
+.timesheet-calendar .fc .fc-toolbar-title { color: #1a211e; font-size: clamp(17px, 2vw, 22px); font-weight: 750; letter-spacing: -.025em; }
+.meeting-calendar .fc .fc-col-header-cell,
+.timesheet-calendar .fc .fc-col-header-cell { background: #f7f9f8; }
+.meeting-calendar .fc .fc-col-header-cell-cushion,
+.timesheet-calendar .fc .fc-col-header-cell-cushion { padding: 10px 4px; color: #78837d; font-size: 11px; font-weight: 700; text-decoration: none; text-transform: uppercase; letter-spacing: .06em; }
+.meeting-calendar .fc .fc-daygrid-day-number,
+.timesheet-calendar .fc .fc-daygrid-day-number { margin: 4px; color: #536159; font-size: 12px; text-decoration: none; }
+.meeting-calendar .fc .fc-day-today .fc-daygrid-day-number,
+.timesheet-calendar .fc .fc-day-today .fc-daygrid-day-number { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 999px; background: #00893d; color: white; }
+.meeting-calendar .fc .fc-event,
+.timesheet-calendar .fc .fc-event { margin: 2px 3px; border-radius: 7px; padding: 3px 5px; font-size: 11px; font-weight: 650; cursor: pointer; }
+.meeting-calendar .fc .fc-event:hover,
+.timesheet-calendar .fc .fc-event:hover { filter: saturate(1.15); box-shadow: 0 2px 6px rgb(23 32 28 / 12%); }
+.meeting-calendar .fc .fc-list-event:hover td,
+.timesheet-calendar .fc .fc-list-event:hover td { background: #f7faf8; }
+.meeting-calendar .fc .fc-list-day-cushion,
+.timesheet-calendar .fc .fc-list-day-cushion { background: #f7f9f8; }
+.meeting-calendar .fc .fc-timegrid-now-indicator-line,
+.timesheet-calendar .fc .fc-timegrid-now-indicator-line { border-color: #e35d68; }
+@media (max-width: 640px) {
+  .meeting-calendar .fc .fc-toolbar, .timesheet-calendar .fc .fc-toolbar { align-items: stretch; }
+  .meeting-calendar .fc .fc-toolbar-chunk:first-child, .timesheet-calendar .fc .fc-toolbar-chunk:first-child { width: 100%; justify-content: space-between; }
+  .meeting-calendar .fc .fc-toolbar-chunk:nth-child(2), .timesheet-calendar .fc .fc-toolbar-chunk:nth-child(2) { width: 100%; justify-content: flex-start; order: -1; }
+  .meeting-calendar .fc .fc-toolbar-chunk:last-child, .timesheet-calendar .fc .fc-toolbar-chunk:last-child { width: 100%; }
+  .meeting-calendar .fc .fc-toolbar-chunk:last-child .fc-button-group, .timesheet-calendar .fc .fc-toolbar-chunk:last-child .fc-button-group { display: flex; width: 100%; }
+  .meeting-calendar .fc .fc-toolbar-chunk:last-child button, .timesheet-calendar .fc .fc-toolbar-chunk:last-child button { flex: 1; padding-inline: 5px; }
+}
