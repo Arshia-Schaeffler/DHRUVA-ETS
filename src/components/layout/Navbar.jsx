@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { createElement, useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../../hooks/useAuth";
+import useAttendance from "../../hooks/useAttendance";
 
 const MENUS = {
   admin: {
@@ -58,7 +59,6 @@ MENUS.employee = {
 /* ------------------------------------------------------------------ */
 const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
-const safeDel = (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
 
 const pad = (n) => String(n).padStart(2, "0");
 const formatElapsed = (ms) => {
@@ -85,6 +85,7 @@ const iconBtn =
 // openWidth / closedWidth = sidebar ki actual width (px). w-64 = 256, w-16 = 64.
 const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closedWidth = 72 }) => {
   const { auth, user, logout } = useAuth();
+  const { attendance, loading: attendanceLoading, saving: attendanceSaving, perform: attendanceAction } = useAttendance(Boolean(auth?.empId));
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -99,17 +100,18 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const notificationKey = `navbar:notifications:${auth?.empId || "session"}`;
-  const punchKey = `navbar:punchIn:${auth?.empId || "session"}`;
   const [notifications, setNotifications] = useState(() => {
     try { const saved = JSON.parse(safeGet(notificationKey) || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; }
   });
   const [dark, setDark] = useState(() => safeGet("theme") === "dark");
   const [now, setNow] = useState(new Date());
-  const [punchIn, setPunchIn] = useState(() => {
-    const v = safeGet(punchKey) || safeGet("punchIn");
-    const timestamp = Number(v);
-    return v && Number.isFinite(timestamp) ? timestamp : null;
-  });
+  const isPunchedIn = Boolean(attendance?.CheckInAt && !attendance?.CheckOutAt);
+  const isShiftComplete = Boolean(attendance?.CheckOutAt);
+  const isOnBreak = Boolean(attendance?.BreakStartedAt);
+  const elapsedBreakSeconds = (Number(attendance?.TotalBreakSeconds) || 0) + (isOnBreak ? Math.floor((now.getTime() - new Date(attendance.BreakStartedAt).getTime()) / 1000) : 0);
+  const elapsedWorkSeconds = isPunchedIn && attendance?.CheckInAt
+    ? Math.max(0, Math.floor((now.getTime() - new Date(attendance.CheckInAt).getTime()) / 1000) - elapsedBreakSeconds)
+    : Number(attendance?.WorkedSeconds) || 0;
 
   const rightRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -127,9 +129,9 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
 
   /* Clock tick (1s only while punched in, otherwise every 30s) */
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), punchIn ? 1000 : 30000);
+    const id = setInterval(() => setNow(new Date()), isPunchedIn ? 1000 : 30000);
     return () => clearInterval(id);
-  }, [punchIn]);
+  }, [isPunchedIn]);
 
   /* Dark mode */
   useEffect(() => {
@@ -180,36 +182,33 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
     ...current,
   ].slice(0, 20));
 
-  const handlePunch = () => {
-    if (punchIn) {
-      Swal.fire({
+  const handlePunch = async () => {
+    if (attendanceLoading || attendanceSaving || isShiftComplete) return;
+    if (isPunchedIn) {
+      const result = await Swal.fire({
         title: "Check out?",
-        text: `Worked today: ${formatElapsed(Date.now() - punchIn)}`,
+        text: `Worked today: ${formatElapsed(elapsedWorkSeconds * 1000)}${isOnBreak ? " Your active break will be closed too." : ""}`,
         icon: "question",
         showCancelButton: true,
         confirmButtonColor: "#00893D",
         cancelButtonColor: "#87938B",
         confirmButtonText: "Yes, check out",
-      }).then((r) => {
-        if (r.isConfirmed) {
-          const worked = formatElapsed(Date.now() - punchIn);
-          setPunchIn(null);
-          safeDel(punchKey);
-          safeDel("punchIn");
-          addLocalNotification("Checked out", `Work session ended · ${worked}`);
-        }
       });
+      if (!result.isConfirmed) return;
+      try {
+        const response = await attendanceAction("checkOut");
+        addLocalNotification("Checked out", `Work session ended · ${formatElapsed((response.attendance?.WorkedSeconds || 0) * 1000)}`);
+      } catch (error) {
+        await Swal.fire({ title: "Could not check out", text: error.message, icon: "error", confirmButtonColor: "#00893D" });
+      }
     } else {
-      const t = Date.now();
-      setPunchIn(t);
-      safeSet(punchKey, String(t));
-      safeDel("punchIn");
-      addLocalNotification("Checked in", `Work session started at ${new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
-      Swal.fire({
-        toast: true, position: "top-end", icon: "success",
-        title: "Checked in", showConfirmButton: false, timer: 1800,
-        confirmButtonColor: "#00893D",
-      });
+      try {
+        const response = await attendanceAction("checkIn");
+        addLocalNotification("Checked in", `Work session started at ${new Date(response.attendance.CheckInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+        Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Checked in", showConfirmButton: false, timer: 1800, confirmButtonColor: "#00893D" });
+      } catch (error) {
+        await Swal.fire({ title: "Could not check in", text: error.message, icon: "error", confirmButtonColor: "#00893D" });
+      }
     }
   };
 
@@ -290,22 +289,24 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
           <div className="mr-1 hidden items-center gap-3 border-r border-[#E5EAE7] pr-2 md:flex">
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold tabular-nums text-[#27322C]">
-                {punchIn ? formatElapsed(now.getTime() - punchIn) : now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {isPunchedIn ? formatElapsed(elapsedWorkSeconds * 1000) : now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </p>
               <p className="text-[11px] text-[#8B978F]">
-                {punchIn ? "Working time" : now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}
+                {isShiftComplete ? `Shift complete · ${formatElapsed(elapsedWorkSeconds * 1000)}` : isOnBreak ? "On break" : isPunchedIn ? "Working time" : now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}
               </p>
             </div>
             <motion.button
               type="button"
               whileTap={{ scale: 0.95 }}
               onClick={handlePunch}
+              disabled={attendanceLoading || attendanceSaving || isShiftComplete}
+              title={attendanceLoading ? "Loading attendance" : isShiftComplete ? "Today’s shift is complete" : undefined}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
-                punchIn ? "bg-amber-500 hover:bg-amber-600 focus-visible:ring-amber-500" : "bg-[#00893D] hover:bg-[#006B30] focus-visible:ring-[#00893D]"
+                isPunchedIn ? "bg-amber-500 hover:bg-amber-600 focus-visible:ring-amber-500" : "bg-[#00893D] hover:bg-[#006B30] focus-visible:ring-[#00893D]"
               }`}
             >
               <FiClock size={14} />
-              {punchIn ? "Check out" : "Check in"}
+              {attendanceSaving ? "Saving…" : isShiftComplete ? "Shift complete" : isPunchedIn ? "Check out" : "Check in"}
             </motion.button>
           </div>
 
@@ -319,7 +320,7 @@ const Navbar = ({ open, onMenuClick, mobileOpen = false, openWidth = 256, closed
                 <motion.div {...dropdownMotion} className={`${panel} w-52`}>
                   <div className="border-b border-[#EDF0EE] bg-[#FAFCFB] px-4 py-3"><p className="text-[11px] font-bold tracking-[0.12em] text-[#00893D]">QUICK ACTIONS</p><p className="mt-0.5 text-xs text-[#87938B]">Jump straight into a task</p></div>
                   <div className="space-y-0.5 p-2">
-                    <button type="button" onClick={handlePunch} className={`${menuItem} w-full md:hidden`}><FiClock size={16} className="text-[#00893D]" /> {punchIn ? "Check out" : "Check in"}</button>
+                    <button type="button" onClick={handlePunch} disabled={attendanceLoading || attendanceSaving || isShiftComplete} className={`${menuItem} w-full md:hidden disabled:opacity-50`}><FiClock size={16} className="text-[#00893D]" /> {attendanceSaving ? "Saving…" : isShiftComplete ? "Shift complete" : isPunchedIn ? "Check out" : "Check in"}</button>
                     {QUICK_ACTIONS.map(({ label, to, icon: Icon }) => (
                       <Link key={to} to={to} className={menuItem}>
                         {createElement(Icon, { size: 16, className: "text-[#00893D]" })} {label}
